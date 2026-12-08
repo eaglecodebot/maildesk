@@ -82,6 +82,8 @@ deferred_accounts = set()
 
 @app.before_request
 def require_loopback_request():
+    if app.config.get("MAILDESK_RAILWAY_PUBLIC"):
+        return  # The Railway launcher only sends public pages and assets to this instance.
     if not app.config.get("MAILDESK_RAILWAY") and request.host not in {HOST, f"{HOST}:{PORT}", "localhost", f"localhost:{PORT}"}:
         abort(403)
     origin = request.headers.get("Origin")

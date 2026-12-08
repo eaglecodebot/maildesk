@@ -119,18 +119,20 @@ class HostedMaildesk:
 
     def __call__(self, environ, start_response):
         request = Request(environ)
+        path = request.path
+        assets = (path.startswith("/static/") and path[8:] in OUTLOOK_ASSETS or
+                  path.startswith("/gmail/") and path[7:] in gmail.ASSETS or path == "/_tab/client.js")
+        settings_api = path in OUTLOOK_SETTINGS and request.headers.get("X-Requested-With") == "XMLHttpRequest"
+        # A link from another site can open the public templates. Mailbox data,
+        # settings requests and session lifecycle actions still go through the checks below.
+        if request.method in {"GET", "HEAD"} and (assets or (path in PUBLIC_PAGES and not settings_api)):
+            return self.public_app(environ, start_response)
+
         origin = request.headers.get("Origin")
         if request.headers.get("Sec-Fetch-Site") in {"cross-site", "same-site"} or (
             origin and origin != request.host_url.rstrip("/")
         ):
             return Response(status=403)(environ, start_response)
-
-        path = request.path
-        assets = (path.startswith("/static/") and path[8:] in OUTLOOK_ASSETS or
-                  path.startswith("/gmail/") and path[7:] in gmail.ASSETS or path == "/_tab/client.js")
-        settings_api = path in OUTLOOK_SETTINGS and request.headers.get("X-Requested-With") == "XMLHttpRequest"
-        if request.method in {"GET", "HEAD"} and (assets or (path in PUBLIC_PAGES and not settings_api)):
-            return self.public_app(environ, start_response)
 
         key = request.headers.get("X-Maildesk-Tab", "")
         page = request.headers.get("X-Maildesk-Page", "")
