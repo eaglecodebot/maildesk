@@ -100,3 +100,27 @@ class AccountRemoval {
     }
   }
 }
+
+function positionAccounts() {
+  const accounts = document.querySelector(".sidebar > .accounts");
+  const metrics = document.querySelector(".main-content > .metrics");
+  if (!accounts || !metrics) return;
+
+  const sidebar = accounts.parentElement;
+  const nextSidebarSection = accounts.nextElementSibling;
+  const mobile = window.matchMedia("(max-width: 640px)");
+  const update = () => {
+    const inMainContent = accounts.parentElement === metrics.parentElement;
+    if (mobile.matches === inMainContent) return;
+
+    const focused = document.activeElement;
+    if (mobile.matches) metrics.after(accounts);
+    else sidebar.insertBefore(accounts, nextSidebarSection);
+    if (accounts.contains(focused)) focused.focus({ preventScroll: true });
+  };
+
+  mobile.addEventListener("change", update);
+  update();
+}
+
+positionAccounts();

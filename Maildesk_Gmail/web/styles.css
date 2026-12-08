@@ -182,6 +182,7 @@ dialog h2 { font-size: 1.34rem; line-height: 1.25; overflow-wrap: anywhere; lett
   .main-content { padding: 21px 13px; }
   .page-header { margin-bottom: 17px; gap: 13px; }
   .metrics { gap: 7px; margin-bottom: 15px; }
+  .main-content > .accounts { margin-bottom: 15px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 13px; background: #141824; }
   .feed-tools { align-items: stretch; flex-direction: column; gap: 8px; min-height: auto; padding: 12px; }
   .search { width: 100%; }
   .message { padding: 11px 12px; }
