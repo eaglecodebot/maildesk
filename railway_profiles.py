@@ -27,9 +27,8 @@ ADMIN_LIFETIME = timedelta(hours=8)
 MIN_SECRET_LENGTH = 15
 MIN_ADMIN_PASSWORD_LENGTH = 6
 SHORT_CODE_LENGTH = 6
-CODE_PATTERN = re.compile(rf"[a-zA-Z0-9._~-]{{{MIN_SECRET_LENGTH},128}}")
-SHORT_CODE_PATTERN = re.compile(rf"[a-zA-Z0-9_-]{{{SHORT_CODE_LENGTH}}}")
-COMMON_ADMIN_PASSWORDS = {
+CODE_PATTERN = re.compile(rf"[a-zA-Z0-9._~-]{{{SHORT_CODE_LENGTH},128}}")
+COMMON_SHORT_SECRETS = {
     "123456", "1234567", "12345678", "123456789", "1234567890", "654321",
     "abc123", "admin123", "admin1234", "pass123", "password", "password1", "qwerty", "qwerty1", "qwerty123", "secret123",
 }
@@ -115,7 +114,7 @@ class ProfileRepository:
                 f"MAILDESK_ADMIN_PASSWORD must be between {MIN_ADMIN_PASSWORD_LENGTH} and 256 characters.")
         self.short_admin_password = len(admin_password) < MIN_SECRET_LENGTH
         password_normalized = admin_password.strip().casefold()
-        is_common_password = password_normalized in COMMON_ADMIN_PASSWORDS or len(set(password_normalized)) == 1
+        is_common_password = password_normalized in COMMON_SHORT_SECRETS or len(set(password_normalized)) == 1
         if self.short_admin_password and is_common_password:
             raise ProfileConfigurationError(
                 "MAILDESK_ADMIN_PASSWORD is a common or repeated-character password. Choose a different value.")
@@ -162,7 +161,7 @@ class ProfileRepository:
     def code_hash(self, code):
         return self.signature("code\0" + code)
 
-    def allow_attempt(self, scope, address, *, window_seconds=60, limit=10):
+    def reserve_attempt(self, scope, address, *, window_seconds=60, limit=10):
         from pymongo import ReturnDocument
         from pymongo.errors import DuplicateKeyError
 
@@ -176,22 +175,50 @@ class ProfileRepository:
                                                       return_document=ReturnDocument.AFTER)
         except DuplicateKeyError:
             entry = self.attempts.find_one_and_update(query, update, return_document=ReturnDocument.AFTER)
-        return entry["count"] <= limit
+        return key if entry["count"] <= limit else None
 
-    def create_profile(self, label, code):
-        ident = secrets.token_hex(16)
-        self.profiles.insert_one({
-            "_id": ident, "label": label, "code_hash": self.code_hash(code),
-            "revision": 0, "enabled": True, "gmail_revision": 0, "outlook_revision": 0,
-        })
-        return ident
+    def release_attempt(self, key):
+        self.attempts.update_one({"_id": key, "count": {"$gt": 0}}, {"$inc": {"count": -1}})
 
-    def update_profile(self, ident, *, code=None, enabled=None):
-        fields = {"code_hash": self.code_hash(code)} if code is not None else {"enabled": enabled}
-        return self.profiles.update_one({"_id": ident}, {"$set": fields, "$inc": {"revision": 1}}).matched_count
+    def save_profile_code(self, session_id, code, *, ident=None, label=None):
+        creating = ident is None
+        ident = ident or secrets.token_hex(16)
+        receipt_id = secrets.token_hex(16)
+        result = f"{ident}.{receipt_id}"
+        # Save the encrypted confirmation and the code hash in one document write.
+        receipt = {
+            "id": receipt_id, "session_id": session_id, "expires_at": now() + timedelta(minutes=5),
+            "value": self.encrypt_account(session_id, "admin-result", result, {"code": code, "created": creating}),
+        }
+        fields = {"code_hash": self.code_hash(code), "admin_receipt": receipt}
+        if creating:
+            self.profiles.insert_one({
+                "_id": ident, "label": label, "revision": 0, "enabled": True,
+                "gmail_revision": 0, "outlook_revision": 0, **fields,
+            })
+        elif not self.profiles.update_one({"_id": ident}, {"$set": fields, "$inc": {"revision": 1}}).matched_count:
+            return None
+        return result
+
+    def take_profile_code_receipt(self, session_id, result):
+        ident, _, receipt_id = result.partition(".")
+        if not re.fullmatch(r"[a-f0-9]{32}\.[a-f0-9]{32}", result):
+            return None
+        profile = self.profiles.find_one_and_update(
+            {"_id": ident, "admin_receipt.id": receipt_id, "admin_receipt.session_id": session_id},
+            {"$unset": {"admin_receipt": ""}}, projection={"admin_receipt": 1},
+        )
+        if not profile or profile["admin_receipt"]["expires_at"] <= now():
+            return None
+        return self.decrypt_account(session_id, "admin-result", result, profile["admin_receipt"]["value"])
+
+    def set_profile_enabled(self, ident, enabled):
+        return self.profiles.update_one(
+            {"_id": ident}, {"$set": {"enabled": enabled}, "$inc": {"revision": 1}},
+        ).matched_count
 
     def authenticate(self, code):
-        if not (CODE_PATTERN.fullmatch(code) or SHORT_CODE_PATTERN.fullmatch(code)):
+        if not CODE_PATTERN.fullmatch(code):
             return None
         return self.profiles.find_one({"code_hash": self.code_hash(code), "enabled": True},
                                       {"_id": 1, "revision": 1})

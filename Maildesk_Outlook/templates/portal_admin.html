@@ -29,8 +29,8 @@
       <form method="post" class="form-fields">
         <label>Name<input type="text" name="label" maxlength="100" required></label>
         <label>Access code
-          <input type="password" name="access_code" minlength="{{ minimum_secret_length }}" maxlength="128" autocomplete="new-password"
-                 placeholder="Leave blank to generate a code">
+          <input type="password" name="access_code" minlength="{{ short_code_length }}" maxlength="128" autocomplete="new-password"
+                 placeholder="6+ characters or leave blank to generate">
         </label>
         <div class="form-buttons">
           <button class="button primary" name="action" value="create">Add user</button>
@@ -46,8 +46,8 @@
           <form method="post" class="form-fields">
             <input type="hidden" name="user" value="{{ user._id }}">
             <label>New access code
-              <input type="password" name="access_code" minlength="{{ minimum_secret_length }}" maxlength="128" autocomplete="new-password"
-                     placeholder="Leave blank to generate a code">
+              <input type="password" name="access_code" minlength="{{ short_code_length }}" maxlength="128" autocomplete="new-password"
+                     placeholder="6+ characters or leave blank to generate">
             </label>
             <div class="form-buttons">
               <button class="button secondary" name="action" value="rotate">Replace code</button>

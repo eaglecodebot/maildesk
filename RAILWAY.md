@@ -45,9 +45,9 @@ Open your configured admin URL directly and enter the admin username and passwor
 
 Maildesk rejects common short admin passwords and repeated-character values. Short admin passwords use a tighter retry limit across the service.
 
-- Create a user by entering a name. Leave the code field blank for a random code, or set your own 15–128 character code. Letters, digits, periods, underscores, tildes and hyphens are accepted. A code can consist entirely of digits.
+- Create a user by entering a name. Leave the code field blank for a random code, or set your own 6–128 character code. Letters, digits, periods, underscores, tildes and hyphens are accepted. A code can consist entirely of digits, including a leading zero. Short numeric codes have a tighter retry limit across the service.
 - To use a six-character code, leave the code field blank and select **Add with a 6-character code** or **Generate a 6-character code**. Maildesk generates the code and throttles sign-in attempts for short codes across the service.
-- Copy the code after creating a user or replacing their code. Codes are displayed once. Give each user their own code.
+- Copy the code after creating a user or replacing their code. Codes are displayed once. Refreshing the confirmation page leaves the saved code intact.
 - Replacing a code or disabling access invalidates that user’s existing browser sessions and preserves their saved accounts.
 - Edit `MAILDESK_ADMIN_PATH` and deploy the variable change to move the page. Only the new path serves the admin panel after the deployment switches. Changing the path, admin username, or admin password requires signing in again as admin.
 
