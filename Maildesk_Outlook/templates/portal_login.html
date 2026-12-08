@@ -19,13 +19,16 @@
         <form method="post" class="form-fields">
           {% if admin %}
             <input type="hidden" name="action" value="sign-in">
+            <label>Admin username
+              <input type="text" name="username" autocomplete="username" maxlength="128" required>
+            </label>
             <label>Admin password
-              <input type="password" name="password" autocomplete="current-password" maxlength="256" required>
+              <input type="password" name="password" autocomplete="current-password" minlength="{{ minimum_admin_password_length }}" maxlength="256" required>
             </label>
           {% else %}
             <input type="hidden" name="next" value="{{ target }}">
             <label>Maildesk access code
-              <input type="password" name="access_code" autocomplete="current-password" minlength="20" maxlength="128" required>
+              <input type="password" name="access_code" autocomplete="current-password" minlength="{{ short_code_length }}" maxlength="128" required>
             </label>
           {% endif %}
           <button class="button primary" type="submit">Sign in</button>

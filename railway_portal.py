@@ -1,6 +1,5 @@
 """The access-code sign-in page and the separately configured admin route."""
 
-import hmac
 import re
 import secrets
 from pathlib import Path
@@ -8,7 +7,8 @@ from pathlib import Path
 from flask import Flask, abort, redirect, render_template, request
 
 from railway_profiles import (
-    ADMIN_COOKIE, ADMIN_LIFETIME, CODE_PATTERN, SIGN_IN, SIGN_OUT, USER_COOKIE, USER_LIFETIME,
+    ADMIN_COOKIE, ADMIN_LIFETIME, CODE_PATTERN, MIN_ADMIN_PASSWORD_LENGTH, MIN_SECRET_LENGTH, SHORT_CODE_LENGTH, SHORT_CODE_PATTERN,
+    SIGN_IN, SIGN_OUT, USER_COOKIE, USER_LIFETIME,
     clear_cookie, request_origin_allowed, set_cookie,
 )
 
@@ -19,6 +19,8 @@ def create_portal(repository, destinations, on_sign_out):
     templates = Path(__file__).parent / "Maildesk_Outlook" / "templates"
     app = Flask(__name__, template_folder=str(templates), static_folder=None)
     app.config["MAX_CONTENT_LENGTH"] = 4096
+    app.jinja_env.globals.update(minimum_secret_length=MIN_SECRET_LENGTH, short_code_length=SHORT_CODE_LENGTH,
+                                 minimum_admin_password_length=MIN_ADMIN_PASSWORD_LENGTH)
     admin_path = repository.admin_path
 
     @app.before_request
@@ -56,10 +58,15 @@ def create_portal(repository, destinations, on_sign_out):
             return redirect(target, 303)
         if request.method == "GET":
             return render_template("portal_login.html", title="Sign in to Maildesk", target=target)
-        if not repository.allow_attempt("user", request.remote_addr or ""):
+        code = request.form.get("access_code", "").strip()
+        allowed = repository.allow_attempt("user", request.remote_addr or "")
+        if allowed and SHORT_CODE_PATTERN.fullmatch(code):
+            # Bound guesses across all clients since a short code identifies the user directly.
+            allowed = repository.allow_attempt("user-short-code", "", window_seconds=300, limit=8)
+        if not allowed:
             return render_template("portal_login.html", title="Sign in to Maildesk", target=target,
-                                   error="Too many attempts. Try again in a minute."), 429
-        profile = repository.authenticate(request.form.get("access_code", "").strip())
+                                   error="Too many attempts. Try again in a few minutes."), 429
+        profile = repository.authenticate(code)
         if not profile:
             return render_template("portal_login.html", title="Sign in to Maildesk", target=target,
                                    error="That access code could not be used."), 401
@@ -93,13 +100,15 @@ def create_portal(repository, destinations, on_sign_out):
         if not session:
             if action != "sign-in":
                 abort(403)
-            if not repository.allow_attempt("admin", request.remote_addr or ""):
+            allowed = repository.allow_attempt("admin", request.remote_addr or "")
+            if allowed and repository.short_admin_password:
+                allowed = repository.allow_attempt("admin-short-password", "", window_seconds=600, limit=5)
+            if not allowed:
                 return render_template("portal_login.html", title="Admin sign-in", admin=True,
-                                       error="Too many attempts. Try again in a minute."), 429
-            supplied = request.form.get("password", "").encode("utf-8")
-            if not hmac.compare_digest(supplied, repository.admin_password):
+                                       error="Too many attempts. Try again in a few minutes."), 429
+            if not repository.authenticate_admin(request.form.get("username", ""), request.form.get("password", "")):
                 return render_template("portal_login.html", title="Admin sign-in", admin=True,
-                                       error="Incorrect admin password."), 401
+                                       error="Incorrect admin username or password."), 401
             response = redirect(admin_path, 303)
             token = repository.issue_session("admin", "admin", repository.admin_revision)
             set_cookie(response, ADMIN_COOKIE, token, ADMIN_LIFETIME)
@@ -110,6 +119,9 @@ def create_portal(repository, destinations, on_sign_out):
             response = redirect(admin_path, 303)
             clear_cookie(response, ADMIN_COOKIE)
             return response
+        generate_short = action in {"create-short", "rotate-short"}
+        if generate_short:
+            action = action.removesuffix("-short")
         ident = request.form.get("user", "")
         if action != "create" and not re.fullmatch(r"[a-f0-9]{32}", ident):
             abort(400)
@@ -120,9 +132,15 @@ def create_portal(repository, destinations, on_sign_out):
         if action not in {"create", "rotate"}:
             abort(400)
 
-        code = request.form.get("access_code", "").strip() or secrets.token_urlsafe(24)
-        if not CODE_PATTERN.fullmatch(code):
-            return users_page(error="Use 20 to 128 letters, digits, or these characters: . _ ~ -", status=400)
+        code = request.form.get("access_code", "").strip()
+        if generate_short:
+            if code:
+                return users_page(error="Clear the custom code field to generate a six-character code.", status=400)
+            code = secrets.token_urlsafe(5)[:SHORT_CODE_LENGTH]
+        elif not code:
+            code = secrets.token_urlsafe(24)
+        elif not CODE_PATTERN.fullmatch(code):
+            return users_page(error=f"Use {MIN_SECRET_LENGTH} to 128 letters, digits, or these characters: . _ ~ -", status=400)
         try:
             if action == "create":
                 label = request.form.get("label", "").strip()

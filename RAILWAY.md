@@ -15,26 +15,53 @@ Create a MongoDB database connection with TLS, such as a MongoDB Atlas `mongodb+
 | `MONGODB_URI` | The TLS-enabled MongoDB connection URI. |
 | `MAILDESK_DATA_KEY` | The encryption key generated below. Keep this value stable across deployments and back it up separately from MongoDB. |
 | `MAILDESK_ADMIN_PATH` | A path such as `/team-admin`, or the full HTTPS address ending in that path. Maildesk uses the path on the deployed service. |
-| `MAILDESK_ADMIN_PASSWORD` | Your admin password, at least 16 characters. |
+| `MAILDESK_ADMIN_PASSWORD` | Your admin password, 6 to 256 characters. For 6–14 characters, use randomly chosen letters and digits. |
+| `MAILDESK_ADMIN_USERNAME` | Optional admin username. Defaults to `admin`. |
 
 Maildesk uses the `maildesk` database by default. Set `MAILDESK_MONGO_DB` if you want a different database name.
 
-Generate the data key in your own terminal and paste the output into the Railway variable.
+Generate the data key once in your own terminal. If the deployment log says `MAILDESK_DATA_KEY` is missing, open the **Variables** tab on the Maildesk service, paste the output as that variable’s value, and deploy the staged changes. Copy the whole value, including the final `=`.
+
+Windows PowerShell can generate it directly.
+
+```powershell
+$maildeskKey = New-Object byte[] 32
+$maildeskRng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+try { $maildeskRng.GetBytes($maildeskKey) } finally { $maildeskRng.Dispose() }
+[Convert]::ToBase64String($maildeskKey).Replace('+', '-').Replace('/', '_')
+```
+
+If you have Python installed, this command produces the same key format.
 
 ```sh
 python -c "import base64,secrets; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())"
 ```
 
-Changing the data key makes existing mailbox credentials unreadable. Keep the original key when moving or redeploying the service.
+Keep the original key when moving or redeploying the service. It protects saved mailbox credentials and is used to verify access codes.
 
 ### Manage users
 
-Open your configured admin URL directly and enter `MAILDESK_ADMIN_PASSWORD`. For example, if `MAILDESK_ADMIN_PATH=/team-admin`, open `https://<your-domain>/team-admin`. The reader does not link to the admin page.
+Open your configured admin URL directly and enter the admin username and password. For example, if `MAILDESK_ADMIN_PATH=/team-admin`, open `https://<your-domain>/team-admin`.
 
-- Create a user by entering a name. Leave the code field blank for a random code, or set your own 20–128 character code. Letters, digits, periods, underscores, tildes and hyphens are accepted.
+For a six-character admin password, this PowerShell command generates a random value with letters and digits. Use its output as `MAILDESK_ADMIN_PASSWORD`. Short admin passwords use a tighter retry limit across the service.
+
+```powershell
+$maildeskBytes = New-Object byte[] 5
+$maildeskRng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+try {
+    do {
+        $maildeskRng.GetBytes($maildeskBytes)
+        $maildeskPassword = [Convert]::ToBase64String($maildeskBytes).Replace('+', '-').Replace('/', '_').Substring(0, 6)
+    } until ($maildeskPassword -cmatch '[a-zA-Z]' -and $maildeskPassword -match '[0-9]' -and ($maildeskPassword.ToLowerInvariant().ToCharArray() | Sort-Object -Unique).Count -ge 5)
+} finally { $maildeskRng.Dispose() }
+$maildeskPassword
+```
+
+- Create a user by entering a name. Leave the code field blank for a random code, or set your own 15–128 character code. Letters, digits, periods, underscores, tildes and hyphens are accepted. A code can consist entirely of digits.
+- To use a six-character code, leave the code field blank and select **Add with a 6-character code** or **Generate a 6-character code**. Maildesk generates the code and throttles sign-in attempts for short codes across the service.
 - Copy the code after creating a user or replacing their code. Codes are displayed once. Give each user their own code.
 - Replacing a code or disabling access invalidates that user’s existing browser sessions and preserves their saved accounts.
-- Edit `MAILDESK_ADMIN_PATH` and deploy the variable change to move the page. The previous path stops serving the admin panel after the deployment switches. Changing the path or `MAILDESK_ADMIN_PASSWORD` requires signing in again as admin.
+- Edit `MAILDESK_ADMIN_PATH` and deploy the variable change to move the page. Only the new path serves the admin panel after the deployment switches. Changing the path, admin username, or admin password requires signing in again as admin.
 
 ### Use saved profiles
 

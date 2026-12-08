@@ -24,8 +24,18 @@ USER_COOKIE = "__Host-maildesk-user"
 ADMIN_COOKIE = "__Host-maildesk-admin"
 USER_LIFETIME = timedelta(days=365)
 ADMIN_LIFETIME = timedelta(hours=8)
-CODE_PATTERN = re.compile(r"[a-zA-Z0-9._~-]{20,128}")
+MIN_SECRET_LENGTH = 15
+MIN_ADMIN_PASSWORD_LENGTH = 6
+SHORT_CODE_LENGTH = 6
+CODE_PATTERN = re.compile(rf"[a-zA-Z0-9._~-]{{{MIN_SECRET_LENGTH},128}}")
+SHORT_CODE_PATTERN = re.compile(rf"[a-zA-Z0-9_-]{{{SHORT_CODE_LENGTH}}}")
+SHORT_ADMIN_PATTERN = re.compile(r"(?=.*[a-zA-Z])(?=.*[0-9])[a-zA-Z0-9_-]+")
+COMMON_ADMIN_PASSWORDS = {"abc123", "admin123", "admin1234", "pass123", "password1", "qwerty1", "qwerty123", "secret123"}
 TOKEN_PATTERN = re.compile(r"[a-zA-Z0-9_-]{43}")
+
+
+class ProfileConfigurationError(ValueError):
+    """A Railway variable needs to be added or corrected before startup."""
 
 
 class StorageError(Exception):
@@ -80,22 +90,37 @@ def admin_url(value):
             (url.scheme and not url.netloc) or
             not re.fullmatch(r"/[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*", path) or
             path.split("/")[1] in forbidden):
-        raise ValueError("MAILDESK_ADMIN_PATH must be an unused URL path, such as /team-admin.")
+        raise ProfileConfigurationError("MAILDESK_ADMIN_PATH must be an unused URL path, such as /team-admin.")
     return path
 
 
 class ProfileRepository:
-    def __init__(self, database, key, path, admin_password):
+    def __init__(self, database, key, path, admin_password, admin_username="admin"):
         self.profiles = database["profiles"]
         self.sessions = database["sessions"]
         self.attempts = database["login_attempts"]
-        self.cipher = Fernet(key)
+        try:
+            self.cipher = Fernet(key)
+        except ValueError as error:
+            raise ProfileConfigurationError("MAILDESK_DATA_KEY is invalid. Generate it using the command in RAILWAY.md.") from error
         self.auth_key = hmac.digest(base64.urlsafe_b64decode(key), b"maildesk-auth-v1", "sha256")
         self.admin_path = admin_url(path)
-        self.admin_password = admin_password.encode("utf-8")
-        if not 16 <= len(self.admin_password) <= 256:
-            raise ValueError("MAILDESK_ADMIN_PASSWORD must be between 16 and 256 bytes.")
-        self.admin_revision = self.signature(f"admin\0{self.admin_path}\0{admin_password}")
+        username = admin_username.strip()
+        if not 1 <= len(username) <= 128:
+            raise ProfileConfigurationError("MAILDESK_ADMIN_USERNAME must be between 1 and 128 characters.")
+        if not MIN_ADMIN_PASSWORD_LENGTH <= len(admin_password) <= 256 or not admin_password.strip():
+            raise ProfileConfigurationError(
+                f"MAILDESK_ADMIN_PASSWORD must be between {MIN_ADMIN_PASSWORD_LENGTH} and 256 characters.")
+        self.short_admin_password = len(admin_password) < MIN_SECRET_LENGTH
+        if self.short_admin_password and (
+            not SHORT_ADMIN_PATTERN.fullmatch(admin_password) or len(set(admin_password.casefold())) < 5 or
+            admin_password.casefold() in COMMON_ADMIN_PASSWORDS
+        ):
+            raise ProfileConfigurationError(
+                "Use a random admin password with letters and digits when it is shorter than 15 characters.")
+        self.admin_username_hash = self.signature("admin-name\0" + username)
+        self.admin_password_hash = self.signature("admin-password\0" + admin_password)
+        self.admin_revision = self.signature(f"admin\0{self.admin_path}\0{self.admin_username_hash}\0{self.admin_password_hash}")
         self.profiles.create_index("code_hash", unique=True)
         self.sessions.create_index("expires_at", expireAfterSeconds=0)
         self.attempts.create_index("expires_at", expireAfterSeconds=0)
@@ -108,7 +133,10 @@ class ProfileRepository:
             return None
         missing = [name for name, value in values.items() if not value]
         if missing:
-            raise ValueError("Configure all Maildesk profile variables. Missing " + ", ".join(missing))
+            message = "Add the missing Maildesk variables on your Railway service and deploy: " + ", ".join(missing) + "."
+            if "MAILDESK_DATA_KEY" in missing:
+                message += " Use the key generation command in RAILWAY.md."
+            raise ProfileConfigurationError(message)
         from pymongo import MongoClient
 
         client = MongoClient(values["MONGODB_URI"], tz_aware=True, tls=True,
@@ -116,7 +144,7 @@ class ProfileRepository:
         try:
             repository = cls(client[os.environ.get("MAILDESK_MONGO_DB", "maildesk")],
                              values["MAILDESK_DATA_KEY"], values["MAILDESK_ADMIN_PATH"],
-                             values["MAILDESK_ADMIN_PASSWORD"])
+                             values["MAILDESK_ADMIN_PASSWORD"], os.environ.get("MAILDESK_ADMIN_USERNAME", "admin"))
         except Exception:
             client.close()
             raise
@@ -125,24 +153,29 @@ class ProfileRepository:
     def signature(self, value):
         return hmac.new(self.auth_key, value.encode("utf-8"), "sha256").hexdigest()
 
+    def authenticate_admin(self, username, password):
+        username_ok = hmac.compare_digest(self.signature("admin-name\0" + username.strip()), self.admin_username_hash)
+        password_ok = hmac.compare_digest(self.signature("admin-password\0" + password), self.admin_password_hash)
+        return username_ok and password_ok
+
     def code_hash(self, code):
         return self.signature("code\0" + code)
 
-    def allow_attempt(self, scope, address):
+    def allow_attempt(self, scope, address, *, window_seconds=60, limit=10):
         from pymongo import ReturnDocument
         from pymongo.errors import DuplicateKeyError
 
         stamp = now()
-        minute = int(stamp.timestamp()) // 60
-        key = self.signature(f"attempt\0{scope}\0{address}\0{minute}")
+        window = int(stamp.timestamp()) // window_seconds
+        key = self.signature(f"attempt\0{scope}\0{address}\0{window}")
         query = {"_id": key}
-        update = {"$inc": {"count": 1}, "$setOnInsert": {"expires_at": stamp + timedelta(minutes=2)}}
+        update = {"$inc": {"count": 1}, "$setOnInsert": {"expires_at": stamp + timedelta(seconds=2 * window_seconds)}}
         try:
             entry = self.attempts.find_one_and_update(query, update, upsert=True,
                                                       return_document=ReturnDocument.AFTER)
         except DuplicateKeyError:
             entry = self.attempts.find_one_and_update(query, update, return_document=ReturnDocument.AFTER)
-        return entry["count"] <= 10
+        return entry["count"] <= limit
 
     def create_profile(self, label, code):
         ident = secrets.token_hex(16)
@@ -157,7 +190,7 @@ class ProfileRepository:
         return self.profiles.update_one({"_id": ident}, {"$set": fields, "$inc": {"revision": 1}}).matched_count
 
     def authenticate(self, code):
-        if not CODE_PATTERN.fullmatch(code):
+        if not (CODE_PATTERN.fullmatch(code) or SHORT_CODE_PATTERN.fullmatch(code)):
             return None
         return self.profiles.find_one({"code_hash": self.code_hash(code), "enabled": True},
                                       {"_id": 1, "revision": 1})

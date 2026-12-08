@@ -22,7 +22,7 @@ from Maildesk_Gmail import server as gmail
 from Maildesk_Outlook import app as outlook
 from railway_portal import create_portal
 from railway_profiles import (
-    SIGN_IN, SIGN_OUT, USER_COOKIE, USER_LIFETIME, ProfileData, ProfileRepository,
+    SIGN_IN, SIGN_OUT, USER_COOKIE, USER_LIFETIME, ProfileConfigurationError, ProfileData, ProfileRepository,
     SavedGmailStore, StorageError, restore_outlook, request_origin_allowed, set_cookie,
 )
 
@@ -300,10 +300,14 @@ def create_hosted_maildesk(repository=None):
 
 
 def main():
+    try:
+        repository = ProfileRepository.from_environment()
+    except ProfileConfigurationError as error:
+        raise SystemExit(f"Maildesk configuration: {error}") from None
     # Multipart or Waitress request buffers may spill to temporary files.
     with TemporaryDirectory(prefix="maildesk-requests-", dir="/dev/shm") as scratch:
         tempfile.tempdir = scratch
-        hosted = create_hosted_maildesk(ProfileRepository.from_environment())
+        hosted = create_hosted_maildesk(repository)
         try:
             serve(hosted, host="0.0.0.0", port=int(os.environ.get("PORT", "8080")), threads=24,
                   max_request_body_size=outlook.app.config["MAX_CONTENT_LENGTH"], trusted_proxy="*",
