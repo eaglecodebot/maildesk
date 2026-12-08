@@ -217,6 +217,12 @@ class ProfileRepository:
             {"_id": ident}, {"$set": {"enabled": enabled}, "$inc": {"revision": 1}},
         ).matched_count
 
+    def delete_profile(self, ident):
+        self.profiles.delete_one({"_id": ident})
+
+    def revoke_profile_sessions(self, ident):
+        self.sessions.delete_many({"scope": "user", "owner": ident})
+
     def authenticate(self, code):
         if not CODE_PATTERN.fullmatch(code):
             return None
@@ -225,9 +231,15 @@ class ProfileRepository:
 
     def issue_session(self, scope, owner, revision):
         token = secrets.token_urlsafe(32)
+        session_id = digest(token)
         lifetime = USER_LIFETIME if scope == "user" else ADMIN_LIFETIME
-        self.sessions.insert_one({"_id": digest(token), "scope": scope, "owner": owner,
+        self.sessions.insert_one({"_id": session_id, "scope": scope, "owner": owner,
                                   "revision": revision, "expires_at": now() + lifetime})
+        if scope == "user" and not self.profiles.find_one(
+            {"_id": owner, "revision": revision, "enabled": True}, {"_id": 1},
+        ):
+            self.sessions.delete_one({"_id": session_id})
+            return None
         return token
 
     def get_session(self, request, scope):

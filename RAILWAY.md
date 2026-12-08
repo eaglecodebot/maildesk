@@ -49,6 +49,7 @@ Maildesk rejects common short admin passwords and repeated-character values. Sho
 - To use a six-character code, leave the code field blank and select **Add with a 6-character code** or **Generate a 6-character code**. Maildesk generates the code and throttles sign-in attempts for short codes across the service.
 - Copy the code after creating a user or replacing their code. Codes are displayed once. Refreshing the confirmation page leaves the saved code intact.
 - Replacing a code or disabling access invalidates that user’s existing browser sessions and preserves their saved accounts.
+- **Delete user** permanently removes that user’s Maildesk profile, saved accounts, and settings after confirmation. It signs the user out on every device. Mailboxes saved by other users stay in their profiles.
 - Edit `MAILDESK_ADMIN_PATH` and deploy the variable change to move the page. Only the new path serves the admin panel after the deployment switches. Changing the path, admin username, or admin password requires signing in again as admin.
 
 ### Use saved profiles

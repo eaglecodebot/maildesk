@@ -4,12 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>Manage users · Maildesk</title>
+  <title>{{ "Delete user" if delete_user else "Manage users" }} · Maildesk</title>
   <link rel="stylesheet" href="/static/maildesk.css">
   <link rel="stylesheet" href="/static/portal.css">
 </head>
 <body class="portal">
   <main class="portal-main">
+    {% if delete_user %}
+    <header class="page-header"><h1>Delete user</h1></header>
+    <section class="form-panel">
+      <p>Permanently delete <strong>{{ delete_user.label }}</strong> and their saved Maildesk accounts and settings? This will sign the user out on every device.</p>
+      <form method="post" action="{{ url_for('admin') }}" class="form-buttons">
+        <input type="hidden" name="user" value="{{ delete_user._id }}">
+        <a class="button secondary" href="{{ url_for('admin') }}">Cancel</a>
+        <button class="button danger" name="action" value="delete">Delete permanently</button>
+      </form>
+    </section>
+    {% else %}
     <header class="page-header">
       <h1>Manage users</h1>
       <form method="post">
@@ -23,6 +34,8 @@
         <p>Copy this code and give it to the user. It is shown once.</p>
         <input class="code-value" type="text" value="{{ code }}" aria-label="New access code" readonly>
       </section>
+    {% elif notice %}
+      <p class="form-panel" role="status">{{ notice }}</p>
     {% endif %}
     <section class="form-panel">
       <h2>Add user</h2>
@@ -61,12 +74,14 @@
             {% else %}
               <button class="button secondary" name="action" value="enable">Enable access</button>
             {% endif %}
+            <a class="button danger" href="{{ url_for('admin', delete=user._id) }}">Delete user</a>
           </form>
         </details>
       {% else %}
         <p class="subtle">No users added yet.</p>
       {% endfor %}
     </section>
+    {% endif %}
   </main>
 </body>
 </html>

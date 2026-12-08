@@ -4,7 +4,7 @@ import re
 import secrets
 from pathlib import Path
 
-from flask import Flask, abort, redirect, render_template, request
+from flask import Flask, abort, redirect, render_template, request, url_for
 
 from railway_profiles import (
     ADMIN_COOKIE, ADMIN_LIFETIME, CODE_PATTERN, COMMON_SHORT_SECRETS, MIN_ADMIN_PASSWORD_LENGTH,
@@ -14,7 +14,10 @@ from railway_profiles import (
 )
 
 
-def create_portal(repository, destinations, on_sign_out):
+PROFILE_ID = re.compile(r"[a-f0-9]{32}")
+
+
+def create_portal(repository, destinations, on_sign_out, on_profile_deleted):
     from pymongo.errors import DuplicateKeyError, PyMongoError
 
     templates = Path(__file__).parent / "Maildesk_Outlook" / "templates"
@@ -76,13 +79,13 @@ def create_portal(repository, destinations, on_sign_out):
             return render_template("portal_login.html", title="Sign in to Maildesk", target=target,
                                    error=error), 429
         profile = repository.authenticate(code)
-        if not profile:
+        token = repository.issue_session("user", profile["_id"], profile["revision"]) if profile else None
+        if not token:
             return render_template("portal_login.html", title="Sign in to Maildesk", target=target,
                                    error="That access code could not be used."), 401
         if short_attempt:
             repository.release_attempt(short_attempt)
         response = redirect(target, 303)
-        token = repository.issue_session("user", profile["_id"], profile["revision"])
         set_cookie(response, USER_COOKIE, token, USER_LIFETIME)
         return response
 
@@ -105,13 +108,21 @@ def create_portal(repository, destinations, on_sign_out):
         session = repository.get_session(request, "admin")
         if request.method in {"GET", "HEAD"}:
             if session:
+                delete_id = request.args.get("delete")
+                if delete_id is not None:
+                    if not PROFILE_ID.fullmatch(delete_id):
+                        abort(404)
+                    user = repository.profiles.find_one({"_id": delete_id}, {"label": 1})
+                    if user is None:
+                        abort(404)
+                    return render_template("portal_admin.html", delete_user=user)
                 result = request.args.get("result")
                 if result and request.method == "GET":
                     receipt = repository.take_profile_code_receipt(session["_id"], result)
                     if receipt:
                         notice = "User created." if receipt["created"] else "Access code replaced."
                         return users_page(code=receipt["code"], notice=notice)
-                return users_page()
+                return users_page(notice="User deleted." if request.args.get("deleted") == "1" else None)
             return render_template("portal_login.html", title="Admin sign-in", admin=True)
         action = request.form.get("action")
         if not session:
@@ -140,12 +151,17 @@ def create_portal(repository, destinations, on_sign_out):
         if generate_short:
             action = action.removesuffix("-short")
         ident = request.form.get("user", "")
-        if action != "create" and not re.fullmatch(r"[a-f0-9]{32}", ident):
+        if action != "create" and not PROFILE_ID.fullmatch(ident):
             abort(400)
         if action in {"enable", "disable"}:
             if not repository.set_profile_enabled(ident, enabled=action == "enable"):
                 abort(404)
             return redirect(admin_path, 303)
+        if action == "delete":
+            repository.delete_profile(ident)
+            on_profile_deleted(ident)
+            repository.revoke_profile_sessions(ident)
+            return redirect(url_for("admin", deleted=1), 303)
         if action not in {"create", "rotate"}:
             abort(400)
 

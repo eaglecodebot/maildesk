@@ -118,13 +118,22 @@ class HostedMaildesk:
             from pymongo.errors import PyMongoError
 
             self.storage_errors = (StorageError, PyMongoError)
-            self.portal = create_portal(repository, PUBLIC_PAGES, self.drop_session)
+            self.portal = create_portal(repository, PUBLIC_PAGES, self.drop_session, self.drop_profile)
         self.reaper = threading.Thread(target=self.reap, daemon=True, name="tab-expiry")
         self.reaper.start()
 
     def drop_session(self, session_id):
         with self.lock:
             self.tabs = {key: tab for key, tab in self.tabs.items() if tab.session_id != session_id}
+
+    def drop_profile(self, owner):
+        workspace = ("profile", owner)
+        with self.lock:
+            self.tabs = {key: tab for key, tab in self.tabs.items() if tab.workspace != workspace}
+            runtime = self.runtimes.get(workspace)
+            if runtime is not None:
+                runtime.invalid.set()
+                runtime.stop()
 
     def reap(self):
         while not self.finished.wait(1):
@@ -209,8 +218,11 @@ class HostedMaildesk:
 
         try:
             with runtime.init_lock:
-                if runtime.reader is None:
+                if runtime.reader is None and not runtime.invalid.is_set():
                     runtime.start(self.repository, session["owner"] if session else None)
+                if runtime.invalid.is_set():
+                    runtime.stop()
+                    return ClosingIterator(self.unavailable()(environ, start_response), release)
             return ClosingIterator(runtime.reader.app.wsgi_app(environ, start_response), release)
         except BaseException:
             release()
