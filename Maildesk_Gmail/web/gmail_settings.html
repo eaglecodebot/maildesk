@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Settings · Maildesk Gmail</title>
+  {% if config.MAILDESK_RAILWAY %}<script src="/_tab/client.js" defer></script>{% endif %}
+  <link rel="stylesheet" href="{{ url_for('gmail.asset', filename='styles.css') }}">
+  <script src="{{ url_for('gmail.asset', filename='settings.js') }}" defer></script>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" aria-label="Mailbox navigation">
+    <div class="brand-row">
+      <a class="brand" href="{{ url_for('gmail.index') }}">
+        <span class="brand-icon"><img src="{{ url_for('gmail.asset', filename='gmail.svg') }}" alt=""></span>
+        <div><strong>Maildesk</strong><span>Gmail reader</span></div>
+      </a>
+      {% if config.MAILDESK_COMBINED %}
+      <a class="button secondary brand-home" href="{{ url_for('home') }}" aria-label="Maildesk home">Home</a>
+      {% endif %}
+    </div>
+    <nav class="navigation" aria-label="Views">
+      <a href="{{ url_for('gmail.index') }}">Unified inbox</a>
+    </nav>
+    <div class="sidebar-footer">
+      <span>Read-only IMAP</span>
+      <a class="icon-button footer-settings" href="{{ url_for('gmail.settings_page') }}" aria-label="Settings" title="Settings" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/><circle cx="12" cy="12" r="7"/></svg></a>
+    </div>
+  </aside>
+  <main>
+    <div class="main-content">
+      <header class="page-header"><div><h1>Settings</h1><p>Manage sync and local account data.</p></div></header>
+      <section class="form-panel">
+        <h2>Sync</h2>
+        <form id="settings-form" class="form-fields">
+          <label>Auto-sync interval in minutes
+            <input name="syncMinutes" type="number" min="1" max="120" value="1" required>
+          </label>
+          <div class="form-buttons"><button class="button primary" type="submit" disabled>Save settings</button></div>
+        </form>
+      </section>
+      <section class="form-panel">
+        <h2>Account exports</h2>
+        <p class="subtle">Download saved addresses and App Passwords in a pipe-delimited text file.</p>
+        <div class="form-buttons"><button id="export-button" class="button secondary" type="button">Export accounts</button></div>
+      </section>
+      <p id="settings-status" class="subtle" role="status" aria-live="polite"></p>
+    </div>
+  </main>
+</div>
+</body>
+</html>

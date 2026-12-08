@@ -1,0 +1,32 @@
+summary { cursor: pointer; }
+.small-button, .account-paging select { font: inherit; font-size: .77rem; display: inline-grid; place-items: center; color: #d7dff0; background: #1d2535; border: 1px solid #333e54; padding: 4px 7px; min-height: 28px; border-radius: 6px; }
+.small-button:hover { background: #2a354b; }
+.small-button.danger { background: #42242d; color: #ffb6c0; border-color: #734551; }
+.account-list { max-height: 46vh; overflow-y: auto; scrollbar-width: thin; }
+.account-select { overflow: hidden; }
+.account-copy strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.account-paging { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 5px; padding: 9px 3px 1px; }
+.poll-tools { display: flex; align-items: center; gap: 8px; margin: 0 0 13px; flex-wrap: wrap; }
+.poll-tools .subtle { margin-right: auto; }
+.poll-tools .button { min-height: 33px; font-size: .79rem; }
+.poll-tools form, .header-actions form { margin: 0; }
+.feed-actions { display: flex; align-items: center; gap: 12px; }
+.feed-actions .search { width: min(29vw, 290px); }
+address, .address-heading { overflow-wrap: anywhere; }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+.help-details { color: var(--muted); font-size: .87rem; padding: 9px 0; }
+.help-details p, .help-details label { margin-top: 8px; line-height: 1.5; }
+.help-details code { display: block; margin-top: 4px; overflow-wrap: anywhere; }
+.notices { display: grid; gap: 5px; margin-bottom: 18px; }
+.notice { padding: 9px 12px; border: 1px solid #3b506e; background: #20324a; color: #d5e6ff; border-radius: 8px; font-size: .86rem; overflow-wrap: anywhere; }
+.notice.danger { background: #42242d; color: #ffbec8; }
+.notice.warning { background: #392e27; color: #f4cc98; }
+@media (max-width: 640px) {
+  .layout { display: block; }
+  .sidebar { gap: 12px; }
+  .account-list { max-height: 185px; }
+  #account-list { display: block; }
+  .feed-actions { justify-content: space-between; }
+  .feed-actions .search { width: 100%; }
+  .form-grid { grid-template-columns: 1fr; }
+}

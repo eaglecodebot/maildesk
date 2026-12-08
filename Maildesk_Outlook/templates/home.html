@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Maildesk · Home</title>
+  {% if config.MAILDESK_RAILWAY %}<script src="/_tab/client.js" defer></script>{% endif %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='maildesk.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='home.css') }}">
+</head>
+<body>
+  <main class="home">
+    <section class="chooser" aria-labelledby="home-title">
+      <header class="chooser-heading">
+        <h1 id="home-title">Maildesk</h1>
+        <p>Choose which inbox to open.</p>
+      </header>
+      <nav class="reader-options" aria-label="Mail readers">
+        <a class="reader-option gmail-option" href="{{ url_for('gmail.index') }}">
+          <span class="reader-icon"><img src="{{ url_for('gmail.asset', filename='gmail.svg') }}" alt="" width="34" height="34"></span>
+          <span class="reader-title">Gmail</span>
+          <span class="reader-description">Gmail accounts</span>
+          <span class="reader-arrow" aria-hidden="true">→</span>
+        </a>
+        <a class="reader-option outlook-option" href="{{ url_for('index') }}">
+          <span class="reader-icon"><img src="{{ url_for('static', filename='outlook.svg') }}" alt="" width="34" height="34"></span>
+          <span class="reader-title">Outlook</span>
+          <span class="reader-description">Outlook and Hotmail accounts</span>
+          <span class="reader-arrow" aria-hidden="true">→</span>
+        </a>
+      </nav>
+    </section>
+  </main>
+</body>
+</html>

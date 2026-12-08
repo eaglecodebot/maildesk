@@ -1,0 +1,72 @@
+.home {
+  display: grid;
+  align-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: clamp(24px, 6vw, 72px);
+  background: radial-gradient(ellipse at 50% 14%, #282140, transparent 64%), #0d101a;
+}
+
+.chooser { width: min(100%, 760px); margin: 0 auto; }
+.chooser-heading { margin-bottom: clamp(24px, 4vw, 42px); }
+.chooser-heading h1 { margin: 0; font-size: clamp(2.55rem, 7vw, 4.75rem); }
+.chooser-heading p { margin-top: 12px; color: var(--muted); font-size: clamp(1rem, 2.2vw, 1.18rem); }
+.reader-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+
+.reader-option {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: "icon arrow" "title arrow" "description arrow";
+  align-items: center;
+  column-gap: 12px;
+  padding: clamp(18px, 3vw, 28px);
+  border: 1px solid #393849;
+  border-radius: 18px;
+  color: #f4f5fd;
+  background: #1a1d2d;
+  text-decoration: none;
+  transition: background-color .16s, border-color .16s;
+}
+
+.reader-option:hover { background: #22253a; border-color: var(--reader-accent); }
+.gmail-option { --reader-accent: #ecc0b6; }
+.outlook-option { --reader-accent: #9dcafc; }
+
+.reader-icon {
+  grid-area: icon;
+  display: grid;
+  place-items: center;
+  width: 55px;
+  height: 55px;
+  margin-bottom: 22px;
+  border-radius: 15px;
+  background: #f6f4fa;
+}
+
+.reader-icon img { display: block; object-fit: contain; }
+.reader-title { grid-area: title; font-size: 1.25rem; font-weight: 750; letter-spacing: -.025em; }
+.reader-description { grid-area: description; margin-top: 5px; font-size: .88rem; color: var(--muted); }
+.reader-arrow {
+  grid-area: arrow;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #2a2d40;
+  color: var(--reader-accent);
+  font-size: 1.18rem;
+}
+
+@media (max-width: 560px) {
+  .reader-options { grid-template-columns: minmax(0, 1fr); }
+  .reader-option {
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas: "icon title arrow" "icon description arrow";
+  }
+  .reader-icon { margin: 0 2px 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reader-option { transition: none; }
+}

@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block view_nav %}
+  <button type="button" data-filter="all" aria-current="page"><span data-icon="inbox"></span>All inboxes<span class="nav-count" id="nav-all"></span></button>
+  <button type="button" data-filter="codes"><span data-icon="key"></span>Verification codes<span class="nav-count" id="nav-codes"></span></button>
+  <button type="button" data-filter="links"><span data-icon="link"></span>Verification links<span class="nav-count" id="nav-links"></span></button>
+{% endblock %}
+{% block account_nav %}
+<section class="accounts" aria-labelledby="accounts-title">
+  <div class="sidebar-heading">
+    <h2 id="accounts-title">Outlook accounts</h2>
+    <button class="icon-button add-small" type="button" data-open-import aria-label="Add accounts" title="Add accounts"><span data-icon="plus"></span></button>
+  </div>
+  <div class="account-selection" id="account-selection" hidden>
+    <label><input id="account-select-all" type="checkbox"><span id="account-select-label">Select all</span></label>
+    <button class="button danger" id="remove-selected" type="button" hidden>Remove selected</button>
+  </div>
+  <div id="account-list" class="account-list"></div>
+  <div class="account-paging" id="account-paging" hidden>
+    <button id="prev-page" type="button" class="small-button" disabled>Prev</button>
+    <span id="account-page" class="subtle">1 / 1</span>
+    <button id="next-page" type="button" class="small-button" disabled>Next</button>
+  </div>
+</section>
+{% endblock %}
+{% block content %}
+<header class="page-header" id="dashboard">
+  <div>
+    <div class="connection"><span class="dot" id="mode-dot"></span><span id="mode-label" role="status">Loading Outlook reader</span></div>
+    <h1 id="page-title">Unified inbox</h1>
+    <p id="page-description">Read Outlook and Hotmail messages from one place.</p>
+  </div>
+  <div class="header-actions">
+    <button class="button secondary" type="button" data-open-import id="add-button"><span data-icon="plus"></span>Add accounts</button>
+    <form method="post" action="{{ url_for('poll_all_now') }}">
+      <button class="button primary" type="submit" id="sync-all"><span data-icon="refresh"></span>Sync all</button>
+    </form>
+  </div>
+</header>
+<section class="metrics" aria-label="Mailbox overview">
+  <article class="metric"><span class="metric-icon violet" data-icon="layers"></span><span>Accounts</span><strong id="stat-total">0</strong></article>
+  <article class="metric"><span class="metric-icon green" data-icon="checkCircle"></span><span>Connected</span><strong id="stat-connected">0</strong></article>
+  <article class="metric"><span class="metric-icon blue" data-icon="mail"></span><span>Recent messages</span><strong id="stat-messages">0</strong></article>
+  <article class="metric"><span class="metric-icon amber" data-icon="key"></span><span>Verification items</span><strong id="stat-verifications">0</strong></article>
+</section>
+<div class="poll-tools" id="poll-tools" hidden>
+  <span id="poll-progress" class="subtle" role="status"></span>
+  <form method="post" action="{{ url_for('poll_errors_now') }}" id="retry-errors" hidden>
+    <button class="button secondary" type="submit">Retry errors <span id="error-count"></span></button>
+  </form>
+</div>
+<section class="feed" aria-label="Messages">
+  <div class="feed-tools">
+    <div class="feed-title"><h2 id="feed-title">Recent messages</h2><span class="count-pill" id="message-count">0</span></div>
+    <div class="feed-actions">
+      <label class="search"><span data-icon="search"></span><input id="search" type="search" placeholder="Search mail, codes, or links" aria-label="Search mail, codes, or links"></label>
+    </div>
+  </div>
+  <div id="messages" aria-live="off"></div>
+  <div class="feed-footer" id="feed-footer" hidden>
+    <button class="button secondary" id="more-button" type="button">Load more</button>
+  </div>
+</section>
+<dialog id="import-dialog" class="import-dialog" aria-labelledby="import-title" aria-describedby="import-description">
+  <form id="account-import" method="post" action="{{ url_for('import_accounts') }}" enctype="multipart/form-data">
+    <div class="dialog-heading">
+      <span class="dialog-symbol" data-icon="plus"></span>
+      <button class="icon-button" type="button" data-close-import aria-label="Close"><span data-icon="x"></span></button>
+    </div>
+    <input type="hidden" name="account_id">
+    <h2 id="import-title">Add Outlook accounts</h2>
+    <p id="import-description" class="form-description">Paste account text or upload a file. Maildesk finds the account entries automatically.</p>
+    <div class="form-fields">
+      <label>Outlook accounts
+        <textarea name="accounts_text" rows="6" spellcheck="false" autocomplete="off" placeholder="Email | Password | Client ID | Refresh Token"></textarea>
+      </label>
+      <p id="import-count" class="subtle import-count" role="status" hidden></p>
+      <div class="import-tools">
+        <input type="file" name="accounts_file" accept="text/*,.txt,.csv,.tsv,.md,.log" hidden>
+        <button class="button secondary" type="button" id="import-file-button"><span data-icon="upload"></span>Upload text file</button>
+      </div>
+    </div>
+    <p id="import-error" class="form-error" role="alert" hidden></p>
+    <div class="dialog-actions">
+      <button class="button secondary" type="button" data-close-import>Cancel</button>
+      <button class="button primary" type="submit">Import accounts</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="manage-dialog" aria-labelledby="manage-title">
+  <div class="reader-inner">
+    <div class="dialog-heading">
+      <span class="dialog-symbol" data-icon="mail"></span>
+      <button class="icon-button" type="button" data-close-manage aria-label="Close"><span data-icon="x"></span></button>
+    </div>
+    <h2 id="manage-title">Manage Outlook account</h2>
+    <p id="manage-description" class="form-description"></p>
+    <div id="manage-details" class="form-fields"></div>
+    <p id="manage-error" class="form-error" role="alert" hidden></p>
+    <div id="manage-actions" class="dialog-actions"></div>
+  </div>
+</dialog>
+<dialog id="bulk-remove-dialog" aria-labelledby="bulk-remove-title" aria-describedby="bulk-remove-description">
+  <div class="reader-inner">
+    <h2 id="bulk-remove-title">Remove selected accounts</h2>
+    <p id="bulk-remove-description" class="form-description"></p>
+    <p id="bulk-remove-error" class="form-error" role="alert" hidden></p>
+    <div class="dialog-actions">
+      <button class="button secondary" id="bulk-remove-cancel" type="button">Cancel</button>
+      <button class="button danger" id="bulk-remove-confirm" type="button">Remove accounts</button>
+    </div>
+  </div>
+</dialog>
+<dialog id="message-dialog" class="reader" aria-labelledby="reader-title">
+  <div class="reader-inner">
+    <div class="dialog-heading">
+      <span class="dialog-symbol" data-icon="mail"></span>
+      <button class="icon-button" type="button" data-close-reader aria-label="Close message"><span data-icon="x"></span></button>
+    </div>
+    <h2 id="reader-title"></h2>
+    <div id="reader-meta"></div>
+    <div id="reader-verifications" class="reader-verifications"></div>
+    <p id="reader-body" class="reader-body"></p>
+  </div>
+</dialog>
+{% endblock %}

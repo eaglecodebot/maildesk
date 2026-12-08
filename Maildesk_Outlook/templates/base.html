@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>{% block title %}Maildesk · Outlook Reader{% endblock %}</title>
+  {% if config.MAILDESK_RAILWAY %}<script src="/_tab/client.js" defer></script>{% endif %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='maildesk.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='outlook.css') }}">
+  <script src="{{ url_for('static', filename='account_import.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='account_removal.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='outlook.js') }}" defer></script>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" aria-label="Mailbox navigation">
+    <div class="brand-row">
+      <a class="brand" href="{{ url_for('index') }}">
+        <span class="brand-icon"><img src="{{ url_for('static', filename='outlook.svg') }}" alt=""></span>
+        <div><strong>Maildesk</strong><span>Outlook reader</span></div>
+      </a>
+      {% if config.MAILDESK_COMBINED %}
+      <a class="button secondary brand-home" href="{{ url_for('home') }}" aria-label="Maildesk home">Home</a>
+      {% endif %}
+    </div>
+    <nav class="navigation" aria-label="Views">
+      {% block view_nav %}
+      <a href="{{ url_for('index') }}"><span data-icon="inbox"></span>Unified inbox</a>
+      {% endblock %}
+    </nav>
+    {% block account_nav %}{% endblock %}
+    <div class="sidebar-footer">
+      <span data-icon="shield"></span><span>Read-only Microsoft Graph</span>
+      <a class="icon-button footer-settings" href="{{ url_for('settings_page') }}" aria-label="Settings" title="Settings"
+         {% if request.endpoint == 'settings_page' %}aria-current="page"{% endif %}><span data-icon="settings"></span></a>
+    </div>
+  </aside>
+
+  <main>
+    <div class="main-content">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="notices" role="status">
+            {% for category, message in messages %}<p class="notice {{ category }}">{{ message }}</p>{% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+</div>
+<div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

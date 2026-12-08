@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Settings · Maildesk Outlook{% endblock %}
+{% block content %}
+<header class="page-header"><div><h1>Settings</h1><p>Manage sync and local account data.</p></div></header>
+<section class="form-panel">
+  <h2>Sync</h2>
+  <form method="post" class="form-fields" id="outlook-settings">
+    <div class="form-grid">
+      <label>Concurrent accounts
+        <input name="max_workers" type="number" min="5" max="100" value="{{ settings.max_workers }}" required>
+      </label>
+      <label>Auto-sync interval in minutes
+        <input name="poll_interval" type="number" min="5" max="120" value="{{ settings.poll_interval }}" required>
+      </label>
+    </div>
+    {% if not config.MAILDESK_RAILWAY %}
+    <details class="help-details">
+      <summary>Connection settings · {{ proxy_count }} saved routes</summary>
+      <label>Existing proxy settings
+        <textarea name="proxies_text" rows="6" spellcheck="false" autocomplete="off">{{ proxy_text }}</textarea>
+      </label>
+    </details>
+    {% endif %}
+    <div class="form-buttons"><button class="button primary" type="submit">Save settings</button></div>
+  </form>
+</section>
+<section class="form-panel">
+  <h2>Account exports</h2>
+  <p class="subtle">Download saved Outlook credentials in a pipe-delimited text file.</p>
+  <div class="form-buttons">
+    <a class="button secondary" id="outlook-export" href="{{ url_for('export_original_format', field_order='client_refresh') }}">Export accounts</a>
+  </div>
+</section>
+<section class="form-panel">
+  <h2>Reset</h2>
+  <div class="form-buttons">
+    <form method="post" action="{{ url_for('full_reset') }}" data-confirm="Remove all saved accounts, local messages, and settings?"><button class="button danger" type="submit">Clear local data</button></form>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Maildesk · Gmail Reader</title>
+  {% if config.MAILDESK_RAILWAY %}<script src="/_tab/client.js" defer></script>{% endif %}
+  <link rel="stylesheet" href="{{ url_for('gmail.asset', filename='styles.css') }}">
+  <script src="{{ url_for('gmail.asset', filename='account_import.js') }}" defer></script>
+  <script src="{{ url_for('gmail.asset', filename='account_removal.js') }}" defer></script>
+  <script src="{{ url_for('gmail.asset', filename='app.js') }}" defer></script>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar" aria-label="Mailbox navigation">
+      <div class="brand-row">
+        <div class="brand">
+          <span class="brand-icon"><img src="{{ url_for('gmail.asset', filename='gmail.svg') }}" alt=""></span>
+          <div><strong>Maildesk</strong><span>Gmail reader</span></div>
+        </div>
+        {% if config.MAILDESK_COMBINED %}
+        <a class="button secondary brand-home" href="{{ url_for('home') }}" aria-label="Maildesk home">Home</a>
+        {% endif %}
+      </div>
+      <nav class="navigation" aria-label="Views">
+        <button type="button" data-filter="all" aria-current="page"><span data-icon="inbox"></span>All inboxes<span class="nav-count" id="nav-all">0</span></button>
+        <button type="button" data-filter="codes"><span data-icon="key"></span>Verification codes<span class="nav-count" id="nav-codes">0</span></button>
+        <button type="button" data-filter="links"><span data-icon="link"></span>Verification links<span class="nav-count" id="nav-links">0</span></button>
+      </nav>
+      <section class="accounts" aria-labelledby="accounts-title">
+        <div class="sidebar-heading">
+          <h2 id="accounts-title">Gmail accounts</h2>
+          <button class="icon-button add-small" type="button" data-action="add" title="Add accounts" aria-label="Add accounts"><span data-icon="plus"></span></button>
+        </div>
+        <div class="account-selection" id="account-selection" hidden>
+          <label><input id="account-select-all" type="checkbox"><span id="account-select-label">Select all</span></label>
+          <button class="button danger" id="remove-selected" type="button" hidden>Remove selected</button>
+        </div>
+        <div id="account-list"></div>
+      </section>
+      <div class="sidebar-footer">
+        <span data-icon="shield"></span><span id="sidebar-footer">Read-only IMAP</span>
+        <a class="icon-button footer-settings" href="{{ url_for('gmail.settings_page') }}" aria-label="Settings" title="Settings"><span data-icon="settings"></span></a>
+      </div>
+    </aside>
+
+    <main>
+      <div class="main-content">
+        <header class="page-header">
+          <div>
+            <div class="connection"><span class="dot" id="mode-dot"></span><span id="mode-label">Local Gmail reader</span></div>
+            <h1 id="page-title">Unified inbox</h1>
+            <p id="page-description">Read mail from all your Gmail accounts in one place.</p>
+          </div>
+          <div class="header-actions">
+            <button class="button secondary" type="button" data-action="add" id="add-button"><span data-icon="plus"></span>Add accounts</button>
+            <button class="button primary" type="button" data-action="sync" id="sync-button" disabled><span data-icon="refresh"></span><span id="sync-label">Sync all</span></button>
+          </div>
+        </header>
+
+        <section class="metrics" aria-label="Mailbox overview">
+          <article class="metric"><span class="metric-icon violet" data-icon="layers"></span><span>Accounts</span><strong id="stat-accounts">0</strong></article>
+          <article class="metric"><span class="metric-icon green" data-icon="checkCircle"></span><span>Connected</span><strong id="stat-connected">0</strong></article>
+          <article class="metric"><span class="metric-icon blue" data-icon="mail"></span><span>Recent messages</span><strong id="stat-messages">0</strong></article>
+          <article class="metric"><span class="metric-icon amber" data-icon="key"></span><span>Verification items</span><strong id="stat-verifications">0</strong></article>
+        </section>
+
+        <section class="feed" aria-label="Messages">
+          <div class="feed-tools">
+            <div class="feed-title"><h2 id="feed-title">Recent messages</h2><span class="count-pill" id="message-count">0</span></div>
+            <label class="search"><span data-icon="search"></span><input id="search" type="search" placeholder="Search mail, codes, or links" aria-label="Search mail, codes, or links"></label>
+          </div>
+          <div id="messages"></div>
+          <div class="feed-footer"><span id="sync-status"></span><button class="button secondary" id="more-button" type="button" hidden>Load more</button></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <dialog id="form-dialog" aria-labelledby="form-title">
+    <form id="action-form" method="dialog">
+      <div class="dialog-heading">
+        <span id="form-icon" class="dialog-symbol"></span>
+        <button class="icon-button" type="button" data-close="form-dialog" aria-label="Close"><span data-icon="x"></span></button>
+      </div>
+      <h2 id="form-title"></h2>
+      <p id="form-description" class="form-description"></p>
+      <div id="form-fields" class="form-fields"></div>
+      <div id="form-error" class="form-error" role="alert" hidden></div>
+      <div id="form-actions" class="dialog-actions"></div>
+    </form>
+  </dialog>
+
+  <dialog id="bulk-remove-dialog" aria-labelledby="bulk-remove-title" aria-describedby="bulk-remove-description">
+    <div class="reader-inner">
+      <h2 id="bulk-remove-title">Remove selected accounts</h2>
+      <p id="bulk-remove-description" class="form-description"></p>
+      <p id="bulk-remove-error" class="form-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button class="button secondary" id="bulk-remove-cancel" type="button">Cancel</button>
+        <button class="button danger" id="bulk-remove-confirm" type="button">Remove accounts</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="message-dialog" class="reader" aria-labelledby="reader-title">
+    <div class="reader-inner">
+      <div class="dialog-heading">
+        <span class="dialog-symbol" data-icon="mail"></span>
+        <button class="icon-button" type="button" data-close="message-dialog" aria-label="Close message"><span data-icon="x"></span></button>
+      </div>
+      <h2 id="reader-title"></h2>
+      <div id="reader-meta"></div>
+      <div id="reader-verifications" class="reader-verifications"></div>
+      <p id="reader-body" class="reader-body"></p>
+    </div>
+  </dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>
