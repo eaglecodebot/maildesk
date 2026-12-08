@@ -29,8 +29,10 @@ MIN_ADMIN_PASSWORD_LENGTH = 6
 SHORT_CODE_LENGTH = 6
 CODE_PATTERN = re.compile(rf"[a-zA-Z0-9._~-]{{{MIN_SECRET_LENGTH},128}}")
 SHORT_CODE_PATTERN = re.compile(rf"[a-zA-Z0-9_-]{{{SHORT_CODE_LENGTH}}}")
-SHORT_ADMIN_PATTERN = re.compile(r"(?=.*[a-zA-Z])(?=.*[0-9])[a-zA-Z0-9_-]+")
-COMMON_ADMIN_PASSWORDS = {"abc123", "admin123", "admin1234", "pass123", "password1", "qwerty1", "qwerty123", "secret123"}
+COMMON_ADMIN_PASSWORDS = {
+    "123456", "1234567", "12345678", "123456789", "1234567890", "654321",
+    "abc123", "admin123", "admin1234", "pass123", "password", "password1", "qwerty", "qwerty1", "qwerty123", "secret123",
+}
 TOKEN_PATTERN = re.compile(r"[a-zA-Z0-9_-]{43}")
 
 
@@ -112,12 +114,11 @@ class ProfileRepository:
             raise ProfileConfigurationError(
                 f"MAILDESK_ADMIN_PASSWORD must be between {MIN_ADMIN_PASSWORD_LENGTH} and 256 characters.")
         self.short_admin_password = len(admin_password) < MIN_SECRET_LENGTH
-        if self.short_admin_password and (
-            not SHORT_ADMIN_PATTERN.fullmatch(admin_password) or len(set(admin_password.casefold())) < 5 or
-            admin_password.casefold() in COMMON_ADMIN_PASSWORDS
-        ):
+        password_normalized = admin_password.strip().casefold()
+        is_common_password = password_normalized in COMMON_ADMIN_PASSWORDS or len(set(password_normalized)) == 1
+        if self.short_admin_password and is_common_password:
             raise ProfileConfigurationError(
-                "Use a random admin password with letters and digits when it is shorter than 15 characters.")
+                "MAILDESK_ADMIN_PASSWORD is a common or repeated-character password. Choose a different value.")
         self.admin_username_hash = self.signature("admin-name\0" + username)
         self.admin_password_hash = self.signature("admin-password\0" + admin_password)
         self.admin_revision = self.signature(f"admin\0{self.admin_path}\0{self.admin_username_hash}\0{self.admin_password_hash}")
