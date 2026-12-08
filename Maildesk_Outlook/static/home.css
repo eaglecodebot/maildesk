@@ -70,3 +70,5 @@
 @media (prefers-reduced-motion: reduce) {
   .reader-option { transition: none; }
 }
+
+.home .sign-out { margin-top: 18px; }

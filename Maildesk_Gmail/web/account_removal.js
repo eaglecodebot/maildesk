@@ -101,26 +101,33 @@ class AccountRemoval {
   }
 }
 
-function positionAccounts() {
-  const accounts = document.querySelector(".sidebar > .accounts");
-  const metrics = document.querySelector(".main-content > .metrics");
-  if (!accounts || !metrics) return;
+function positionReaderSections() {
+  const content = document.querySelector(".main-content");
+  const footer = document.querySelector(".sidebar > .sidebar-footer");
+  if (!content || !footer) return;
 
-  const sidebar = accounts.parentElement;
-  const nextSidebarSection = accounts.nextElementSibling;
+  const sidebar = footer.parentElement;
+  const accounts = sidebar.querySelector(".accounts");
+  const metrics = content.querySelector(".metrics");
   const mobile = window.matchMedia("(max-width: 640px)");
   const update = () => {
-    const inMainContent = accounts.parentElement === metrics.parentElement;
-    if (mobile.matches === inMainContent) return;
+    if (mobile.matches === (footer.parentElement === content)) return;
 
     const focused = document.activeElement;
-    if (mobile.matches) metrics.after(accounts);
-    else sidebar.insertBefore(accounts, nextSidebarSection);
-    if (accounts.contains(focused)) focused.focus({ preventScroll: true });
+    if (mobile.matches) {
+      if (accounts && metrics) metrics.after(accounts);
+      content.append(footer);
+    } else {
+      sidebar.append(footer);
+      if (accounts) sidebar.insertBefore(accounts, footer);
+    }
+    if (footer.contains(focused) || accounts?.contains(focused)) {
+      focused.focus({ preventScroll: true });
+    }
   };
 
   mobile.addEventListener("change", update);
   update();
 }
 
-positionAccounts();
+positionReaderSections();

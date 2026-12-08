@@ -42,6 +42,7 @@
       <div class="sidebar-footer">
         <span data-icon="shield"></span><span id="sidebar-footer">Read-only IMAP</span>
         <a class="icon-button footer-settings" href="{{ url_for('gmail.settings_page') }}" aria-label="Settings" title="Settings"><span data-icon="settings"></span></a>
+        {% if config.MAILDESK_PROFILES %}{% include "profile_signout.html" %}{% endif %}
       </div>
     </aside>
 

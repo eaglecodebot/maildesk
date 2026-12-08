@@ -43,6 +43,7 @@ else:
 HOST = "127.0.0.1"
 PORT = 8782
 DB_PATH = Path(__file__).parent / "monitor.db"
+DB_CONNECTION = sqlite3.Connection
 PROXIES_FILE = Path(__file__).parent / "proxies.txt"
 SETTINGS_FILE = Path(__file__).parent / "settings.json"
 
@@ -82,9 +83,9 @@ deferred_accounts = set()
 
 @app.before_request
 def require_loopback_request():
-    if app.config.get("MAILDESK_RAILWAY_PUBLIC"):
-        return  # The Railway launcher only sends public pages and assets to this instance.
-    if not app.config.get("MAILDESK_RAILWAY") and request.host not in {HOST, f"{HOST}:{PORT}", "localhost", f"localhost:{PORT}"}:
+    if app.config.get("MAILDESK_RAILWAY"):
+        return  # The Railway launcher handles hosted request and session checks.
+    if request.host not in {HOST, f"{HOST}:{PORT}", "localhost", f"localhost:{PORT}"}:
         abort(403)
     origin = request.headers.get("Origin")
     if request.headers.get("Sec-Fetch-Site") in {"cross-site", "same-site"} or (
@@ -166,7 +167,7 @@ def get_random_proxy(proxies):
 # ====================== DATABASE ======================
 def connect_db(row_factory=True):
     """Open a SQLite connection tuned for large account sets and concurrent workers."""
-    db = sqlite3.connect(DB_PATH, timeout=30, check_same_thread=False)
+    db = sqlite3.connect(DB_PATH, timeout=30, check_same_thread=False, factory=DB_CONNECTION)
     if row_factory:
         db.row_factory = sqlite3.Row
     db.execute("PRAGMA busy_timeout=30000")
@@ -1211,6 +1212,7 @@ def import_accounts():
         return finish(str(error), status=400)
 
     db = get_db()
+    saved_profile = app.config.get("MAILDESK_SAVED_PROFILE")
     target = request.form.get("account_id")
     if target:
         account_id = request.form.get("account_id", type=int)
@@ -1227,7 +1229,7 @@ def import_accounts():
                     """UPDATE accounts SET password=?, refresh_token=?, client_id=?, status='pending',
                        access_token=NULL, token_expires_at=NULL, error_msg=NULL,
                        credential_version=credential_version+1 WHERE id=?""",
-                    (password, token, client_id, account_id),
+                    ("" if saved_profile else password, token, client_id, account_id),
                 ).rowcount
         except sqlite3.Error:
             return finish("Outlook could not update this account.", status=500)
@@ -1257,7 +1259,8 @@ def import_accounts():
             for source in sources:
                 for record in outlook_accounts(source):
                     imported.add(record[0])
-                    batch.append(record)
+                    email, password, token, client_id = record
+                    batch.append((email, "" if saved_profile else password, token, client_id))
                     if len(batch) >= 1000:
                         db.executemany(upsert, batch)
                         batch.clear()

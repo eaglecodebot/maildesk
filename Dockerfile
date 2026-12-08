@@ -11,7 +11,7 @@ COPY Maildesk_Gmail/web/ ./Maildesk_Gmail/web/
 COPY Maildesk_Outlook/*.py ./Maildesk_Outlook/
 COPY Maildesk_Outlook/templates/ ./Maildesk_Outlook/templates/
 COPY Maildesk_Outlook/static/ ./Maildesk_Outlook/static/
-COPY railway_start.py ./
+COPY railway_start.py railway_profiles.py railway_portal.py ./
 
 USER 10001:10001
 CMD ["python", "railway_start.py"]

@@ -34,7 +34,7 @@
     const headers = new Headers(options.headers);
     headers.set("X-Maildesk-Tab", tab);
     headers.set("X-Maildesk-Page", page);
-    return fetch(url, { ...options, cache: "no-store", credentials: "omit", headers, mode: "same-origin" });
+    return fetch(url, { ...options, cache: "no-store", credentials: "same-origin", headers, mode: "same-origin" });
   }
 
   async function attach() {
@@ -47,6 +47,7 @@
     sessionStorage.setItem(storageKey, tab);
     const response = await send("/_tab/attach", { method: "POST" });
     if (leaving) send("/_tab/detach", { method: "POST", keepalive: true }).catch(() => {});
+    if (response.status === 401 && !leaving) location.reload();
     if (!response.ok) throw new Error("Could not start this Maildesk tab. Try refreshing the page.");
   }
 
@@ -58,7 +59,7 @@
   window.maildeskFetch = async (target, options) => {
     await attached;
     const response = await send(target, options);
-    if (response.status === 410 && !leaving) location.reload();
+    if ((response.status === 401 || response.status === 410) && !leaving) location.reload();
     return response;
   };
 

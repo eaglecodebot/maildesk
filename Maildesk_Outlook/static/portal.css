@@ -1,0 +1,22 @@
+.portal { min-height: 100vh; }
+.portal-main {
+  width: min(calc(100% - 32px), 750px);
+  margin: 0 auto;
+  padding: clamp(24px, 6vw, 62px) 0;
+}
+.portal-login { width: min(calc(100% - 32px), 420px); }
+.portal-login h1 { margin: 0 0 20px; }
+.portal-login .form-error { margin-bottom: 14px; }
+.portal .form-fields label { display: grid; gap: 7px; }
+.portal .form-fields input, .code-value {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #101421;
+  color: inherit;
+}
+.code-value { margin-top: 12px; font-family: monospace; }
+.user-row { padding: 12px 0; border-top: 1px solid var(--line); }
+.user-row form { margin-top: 12px; }

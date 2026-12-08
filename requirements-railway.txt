@@ -1,2 +1,4 @@
 -r requirements.txt
 waitress>=3.0.2,<4
+pymongo>=4.8,<5
+cryptography>=44,<53

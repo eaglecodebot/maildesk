@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Manage users · Maildesk</title>
+  <link rel="stylesheet" href="/static/maildesk.css">
+  <link rel="stylesheet" href="/static/portal.css">
+</head>
+<body class="portal">
+  <main class="portal-main">
+    <header class="page-header">
+      <h1>Manage users</h1>
+      <form method="post">
+        <button class="button secondary" name="action" value="sign-out">Sign out</button>
+      </form>
+    </header>
+    {% if error %}<p class="form-panel form-error" role="alert">{{ error }}</p>{% endif %}
+    {% if code %}
+      <section class="form-panel" aria-label="New access code">
+        <h2>{{ notice }}</h2>
+        <p>Copy this code and give it to the user. It is shown once.</p>
+        <input class="code-value" type="text" value="{{ code }}" aria-label="New access code" readonly>
+      </section>
+    {% endif %}
+    <section class="form-panel">
+      <h2>Add user</h2>
+      <form method="post" class="form-fields">
+        <label>Name<input type="text" name="label" maxlength="100" required></label>
+        <label>Access code
+          <input type="password" name="access_code" minlength="20" maxlength="128" autocomplete="new-password"
+                 placeholder="Leave blank to generate a code">
+        </label>
+        <div class="form-buttons"><button class="button primary" name="action" value="create">Add user</button></div>
+      </form>
+    </section>
+    <section class="form-panel">
+      <h2>Users</h2>
+      {% for user in users %}
+        <details class="user-row">
+          <summary>{{ user.label }} <span class="subtle">· {{ "Enabled" if user.enabled else "Disabled" }}</span></summary>
+          <form method="post" class="form-fields">
+            <input type="hidden" name="user" value="{{ user._id }}">
+            <label>New access code
+              <input type="password" name="access_code" minlength="20" maxlength="128" autocomplete="new-password"
+                     placeholder="Leave blank to generate a code">
+            </label>
+            <div class="form-buttons">
+              <button class="button secondary" name="action" value="rotate">Replace code</button>
+            </div>
+          </form>
+          <form method="post" class="form-buttons">
+            <input type="hidden" name="user" value="{{ user._id }}">
+            {% if user.enabled %}
+              <button class="button danger" name="action" value="disable">Disable access</button>
+            {% else %}
+              <button class="button secondary" name="action" value="enable">Enable access</button>
+            {% endif %}
+          </form>
+        </details>
+      {% else %}
+        <p class="subtle">No users added yet.</p>
+      {% endfor %}
+    </section>
+  </main>
+</body>
+</html>

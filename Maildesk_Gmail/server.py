@@ -76,8 +76,8 @@ def format_accounts(accounts):
 
 
 class Maildesk:
-    def __init__(self, database_path):
-        self.store = AccountStore(database_path)
+    def __init__(self, database_path, store=None):
+        self.store = AccountStore(database_path) if store is None else store
         self.lock = threading.RLock()
         self.accounts, inboxes, self.sync_minutes = self.store.load()
         self.runtime = {account_id: self.new_runtime() | inbox for account_id, inbox in inboxes.items()}
@@ -350,8 +350,8 @@ def api(action):
 
 
 @contextmanager
-def running_reader(app, database_path=None):
-    reader = Maildesk(DATABASE if database_path is None else database_path)
+def running_reader(app, database_path=None, store=None):
+    reader = Maildesk(DATABASE if database_path is None else database_path, store=store)
     app.extensions["maildesk_gmail"] = reader
     scheduler = threading.Thread(target=reader.auto_sync, daemon=True, name="gmail-auto-sync")
     scheduler.start()

@@ -178,7 +178,6 @@ dialog h2 { font-size: 1.34rem; line-height: 1.25; overflow-wrap: anywhere; lett
   #account-list { display: flex; flex-wrap: wrap; gap: 2px 6px; }
   .account { max-width: 100%; }
   .account-select { padding: 4px; }
-  .sidebar-footer { display: none; }
   .main-content { padding: 21px 13px; }
   .page-header { margin-bottom: 17px; gap: 13px; }
   .metrics { gap: 7px; margin-bottom: 15px; }
@@ -187,6 +186,7 @@ dialog h2 { font-size: 1.34rem; line-height: 1.25; overflow-wrap: anywhere; lett
   .search { width: 100%; }
   .message { padding: 11px 12px; }
   .feed-footer { padding-inline: 12px; }
+  .main-content > .sidebar-footer { margin-top: 15px; padding: 8px 4px 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .spinning svg { animation: none; }
@@ -210,6 +210,8 @@ dialog.import-dialog { width: min(calc(100% - 28px), 630px); }
 .navigation a { display: flex; align-items: center; gap: 10px; min-height: 43px; border-radius: 9px; padding: 0 11px; text-decoration: none; font-size: .9rem; font-weight: 600; color: var(--muted); }
 .navigation a:hover { background: #1d2234; color: #fff; }
 .footer-settings { margin-left: auto; }
+.sign-out { margin: 0; }
+.sign-out .button { min-height: 33px; padding-inline: 9px; }
 .footer-settings svg { color: var(--muted); }
 .footer-settings[aria-current] { background: #251f3b; border-color: #42355c; }
 .subtle { color: var(--muted); font-size: .84rem; }
@@ -217,7 +219,6 @@ dialog.import-dialog { width: min(calc(100% - 28px), 630px); }
 .form-panel h2 { margin-bottom: 14px; font-size: 1.12rem; }
 .form-buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
 @media (max-width: 640px) {
-  .sidebar-footer { display: flex; }
   .navigation a { min-height: 36px; padding: 0 7px; font-size: .78rem; }
 }
 

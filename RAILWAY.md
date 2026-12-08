@@ -2,22 +2,56 @@
 
 Deploy the extracted `Maildesk` folder as one Railway service. This is the folder with the `Dockerfile`.
 
-1. Connect a GitHub repository containing the extracted files, or run `railway up` from the `Maildesk` folder with the Railway CLI. If the repository contains `Maildesk` as a subfolder, use `/Maildesk` as the Railway service’s root directory.
-2. Keep the service on a single replica. All readers run on the same Railway service and listen on Railway’s `PORT`.
-3. When the deployment is running, open the service’s **Settings → Networking → Public Networking** and select **Generate Domain**. Share the HTTPS address that Railway gives you.
+1. Connect a GitHub repository containing the extracted files, or run `railway up` from the `Maildesk` folder with the Railway CLI. If the repository contains `Maildesk` as a subfolder, set the Railway service’s root directory to `/Maildesk`.
+2. Keep one replica. Both readers share the service and listen on Railway’s `PORT`.
+3. In **Settings → Networking → Public Networking**, select **Generate Domain** and use the resulting HTTPS domain.
 
-Railway uses the included Dockerfile. A database service, volume, and mailbox credentials in Railway variables are unnecessary. If large imports run out of shared memory, increase `RAILWAY_SHM_SIZE_BYTES` and redeploy. For example, `268435456` allocates a 256 MiB limit for the RAM-backed filesystem.
+## Enable saved profiles and the admin page
 
-## Use Maildesk
+Create a MongoDB database connection with TLS, such as a MongoDB Atlas `mongodb+srv://` connection. Use a database user with read/write access to the Maildesk database. Add these four variables in the Railway Maildesk service’s **Variables** tab and deploy the changes.
 
-Open the HTTPS address in a current browser. Pick Gmail or Outlook and import the accounts you want. Each tab has its own accounts, messages, and settings. Refreshing the page or switching readers in that tab keeps its accounts. Each reader automatically syncs its imported accounts and keeps up to 10 recent messages per account.
+| Variable | Value |
+| --- | --- |
+| `MONGODB_URI` | The TLS-enabled MongoDB connection URI. |
+| `MAILDESK_DATA_KEY` | The encryption key generated below. Keep this value stable across deployments and back it up separately from MongoDB. |
+| `MAILDESK_ADMIN_PATH` | A path such as `/team-admin`, or the full HTTPS address ending in that path. Maildesk uses the path on the deployed service. |
+| `MAILDESK_ADMIN_PASSWORD` | Your admin password, at least 16 characters. |
 
-A new tab starts empty. After a tab closes, the server stops its sync and discards its data after a short grace period for navigation. If a browser crashes, loses its connection, or suspends the tab and can't report the close, the server expires the data after 10 minutes without contact. A service restart or redeploy clears all active accounts.
+Maildesk uses the `maildesk` database by default. Set `MAILDESK_MONGO_DB` if you want a different database name.
 
-The Railway copy connects directly to Gmail and Microsoft. The Windows copy still supports its existing Outlook proxy settings.
+Generate the data key in your own terminal and paste the output into the Railway variable.
+
+```sh
+python -c "import base64,secrets; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())"
+```
+
+Changing the data key makes existing mailbox credentials unreadable. Keep the original key when moving or redeploying the service.
+
+### Manage users
+
+Open your configured admin URL directly and enter `MAILDESK_ADMIN_PASSWORD`. For example, if `MAILDESK_ADMIN_PATH=/team-admin`, open `https://<your-domain>/team-admin`. The reader does not link to the admin page.
+
+- Create a user by entering a name. Leave the code field blank for a random code, or set your own 20–128 character code. Letters, digits, periods, underscores, tildes and hyphens are accepted.
+- Copy the code after creating a user or replacing their code. Codes are displayed once. Give each user their own code.
+- Replacing a code or disabling access invalidates that user’s existing browser sessions and preserves their saved accounts.
+- Edit `MAILDESK_ADMIN_PATH` and deploy the variable change to move the page. The previous path stops serving the admin panel after the deployment switches. Changing the path or `MAILDESK_ADMIN_PASSWORD` requires signing in again as admin.
+
+### Use saved profiles
+
+1. Open the public Maildesk HTTPS link and enter your access code.
+2. Add Gmail or Outlook accounts normally. Each profile has its own saved accounts and sync settings. Two users can import the same mailbox using valid credentials. Removing it from one profile leaves the other profile alone.
+3. Refresh, switch readers, open another tab, or restart the browser in the same browser profile. The browser stays signed in through ordinary use, including Railway redeploys. Another browser profile requires its own first sign-in. Use **Sign out** on a shared browser to end that browser’s session across tabs. Browser cookies can be cleared or expire after extended inactivity.
+
+MongoDB stores encrypted mailbox credentials, profile settings, and sign-in records. Gmail uses App Passwords. Saved Outlook connections use the client ID and OAuth refresh token. The Outlook password field can be empty and is discarded in saved profiles. Maildesk fetches up to 10 recent messages per mailbox into temporary runtime storage.
+
+## Temporary mode
+
+If all four profile variables are unset, Maildesk uses the existing temporary mode. Each tab has its own accounts, settings, and messages. Closing a tab clears its data after a short grace period. If the browser cannot report the close, the data expires after 10 minutes without contact. A service restart clears all temporary accounts. A partial profile configuration stops startup and reports the missing variables.
+
+The Railway copy connects directly to Gmail and Microsoft. The Windows copy supports its existing Outlook proxy settings. Railway’s temporary SQLite files use RAM-backed storage. For very large imports, increase `RAILWAY_SHM_SIZE_BYTES` and redeploy.
 
 ## Railway documentation
 
 - [Deploying with the Railway CLI](https://docs.railway.com/cli/deploying)
 - [Generate a public domain](https://docs.railway.com/networking/public-networking)
-- [Railway configuration variables](https://docs.railway.com/variables/reference)
+- [Railway service variables](https://docs.railway.com/variables)

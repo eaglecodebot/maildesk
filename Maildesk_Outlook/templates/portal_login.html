@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>{{ title }} · Maildesk</title>
+  <link rel="stylesheet" href="/static/maildesk.css">
+  <link rel="stylesheet" href="/static/portal.css">
+</head>
+<body class="portal">
+  <main class="portal-main portal-login">
+    <h1>{{ title }}</h1>
+    {% if unavailable %}
+      <p>Saved accounts are temporarily unavailable. Try again in a moment.</p>
+    {% else %}
+      <div class="form-panel">
+        {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
+        <form method="post" class="form-fields">
+          {% if admin %}
+            <input type="hidden" name="action" value="sign-in">
+            <label>Admin password
+              <input type="password" name="password" autocomplete="current-password" maxlength="256" required>
+            </label>
+          {% else %}
+            <input type="hidden" name="next" value="{{ target }}">
+            <label>Maildesk access code
+              <input type="password" name="access_code" autocomplete="current-password" minlength="20" maxlength="128" required>
+            </label>
+          {% endif %}
+          <button class="button primary" type="submit">Sign in</button>
+        </form>
+      </div>
+    {% endif %}
+  </main>
+</body>
+</html>

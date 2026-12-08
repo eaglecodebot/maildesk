@@ -34,6 +34,7 @@
       <span data-icon="shield"></span><span>Read-only Microsoft Graph</span>
       <a class="icon-button footer-settings" href="{{ url_for('settings_page') }}" aria-label="Settings" title="Settings"
          {% if request.endpoint == 'settings_page' %}aria-current="page"{% endif %}><span data-icon="settings"></span></a>
+         {% if config.MAILDESK_PROFILES %}{% include "profile_signout.html" %}{% endif %}
     </div>
   </aside>
 
