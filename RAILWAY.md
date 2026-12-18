@@ -60,6 +60,8 @@ Maildesk rejects common short admin passwords and repeated-character values. Sho
 
 MongoDB stores encrypted mailbox credentials, profile settings, and sign-in records. Gmail uses App Passwords. Saved Outlook connections use the client ID and OAuth refresh token. The Outlook password field can be empty and is discarded in saved profiles. Maildesk fetches up to 10 recent messages per mailbox into temporary runtime storage.
 
+To download `email|pass` from your original Outlook account list, open **Outlook → Settings → Export email|pass** and paste or upload the list. The export includes entries with passwords and omits the OAuth fields.
+
 ## Temporary mode
 
 If all four profile variables are unset, Maildesk uses the existing temporary mode. Each tab has its own accounts, settings, and messages. Closing a tab clears its data after a short grace period. If the browser cannot report the close, the data expires after 10 minutes without contact. A service restart clears all temporary accounts. A partial profile configuration stops startup and reports the missing variables.

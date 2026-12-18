@@ -28,7 +28,12 @@
   <h2>Account exports</h2>
   <p class="subtle">Download saved Outlook credentials in a pipe-delimited text file.</p>
   <div class="form-buttons">
-    <a class="button secondary" id="outlook-export" href="{{ url_for('export_original_format', field_order='client_refresh') }}">Export accounts</a>
+    <a class="button secondary" data-outlook-download="outlook_accounts.txt" href="{{ url_for('export_original_format', field_order='client_refresh') }}">Export accounts</a>
+    {% if config.MAILDESK_PROFILES or config.MAILDESK_SAVED_PROFILE %}
+    <a class="button secondary" href="{{ url_for('index', export_email_pass=1) }}">Export email|pass</a>
+    {% else %}
+    <a class="button secondary" data-outlook-download="accounts_email_pass.txt" href="{{ url_for('export_email_pass', format='pipe') }}">Export email|pass</a>
+    {% endif %}
   </div>
 </section>
 <section class="form-panel">

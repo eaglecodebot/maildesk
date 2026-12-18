@@ -20,7 +20,7 @@ from math import ceil
 
 try:
     from flask import (
-        Flask, render_template, request, jsonify, redirect, url_for,
+        Flask, Response, render_template, request, jsonify, redirect, url_for,
         flash, g, abort
     )
     from werkzeug.serving import make_server
@@ -1560,22 +1560,34 @@ def poll_errors_now():
     return redirect(url_for("index"))
 
 
-@app.route("/export_email_pass")
+@app.route("/export_email_pass", methods=["GET", "POST"])
 def export_email_pass():
-    """Download all accounts as email:password .txt"""
-    db = get_db()
-    rows = db.execute("SELECT email, password FROM accounts ORDER BY id ASC").fetchall()
-    lines = []
-    for r in rows:
-        email = r["email"] or ""
-        password = r["password"] or ""
-        lines.append(f"{email}:{password}")
-    content = "\n".join(lines)
-    from flask import Response
+    """Export email and password from the reader or a provided Outlook import list."""
+    from_import = request.method == "POST"
+    pipe_format = from_import or request.args.get("format") == "pipe"
+    if from_import:
+        if request.headers.get("X-Requested-With") != "XMLHttpRequest":
+            abort(403)
+        try:
+            accounts = {email: password for source in outlook_import_sources()
+                        for email, password, _, _ in outlook_accounts(source)}
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+    else:
+        rows = get_db().execute("SELECT email, password FROM accounts ORDER BY id ASC")
+        accounts = dict(rows)
+
+    delimiter = "|" if pipe_format else ":"
+    lines = [f"{email}{delimiter}{password or ''}" for email, password in accounts.items()
+             if password or not pipe_format]
+    if pipe_format and not lines:
+        message = ("No Outlook entries with passwords were found in the import list." if from_import else
+                   "This reader has no saved Outlook passwords. Export from the original import list instead.")
+        return jsonify(error=message), 400
     return Response(
-        content,
+        "\n".join(lines),
         mimetype="text/plain",
-        headers={"Content-Disposition": "attachment; filename=accounts_email_pass.txt"}
+        headers={"Content-Disposition": "attachment; filename=accounts_email_pass.txt"},
     )
 
 

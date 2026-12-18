@@ -443,7 +443,7 @@ function manageAccount(account, confirm = false) {
   if (!dialog.open) dialog.showModal();
 }
 
-function openAccountImport(account = null) {
+function openAccountImport(account = null, exportOnly = false) {
   const dialog = $("import-dialog");
   const form = $("account-import");
   form.reset();
@@ -452,6 +452,11 @@ function openAccountImport(account = null) {
   $("import-title").textContent = account ? "Update Outlook credentials" : "Add Outlook accounts";
   $("import-description").textContent = account ? "Paste the updated account line for " + account.email + "." :
     "Paste account text or upload a file. Maildesk finds the account entries automatically.";
+  form.querySelector('[type="submit"]').hidden = exportOnly;
+  if (exportOnly) {
+    $("import-title").textContent = "Export email|pass";
+    $("import-description").textContent = "Paste your original Outlook account list or upload the text file.";
+  }
   if (!dialog.open) dialog.showModal();
   const input = form.elements.accounts_text;
   input.focus();
@@ -464,6 +469,7 @@ function setupAccountImport() {
   const lines = form.elements.accounts_text;
   const upload = form.elements.accounts_file;
   const submit = form.querySelector('[type="submit"]');
+  const exportButton = $("export-import-email-pass");
   const error = $("import-error");
 
   document.querySelectorAll("[data-open-import]").forEach((control) => {
@@ -485,9 +491,26 @@ function setupAccountImport() {
     form.reset();
     error.hidden = true;
   });
+  exportButton.addEventListener("click", async () => {
+    if (submit.disabled) return;
+    exportButton.disabled = true;
+    error.hidden = true;
+    try {
+      await downloadOutlookExport(form.dataset.exportUrl, "accounts_email_pass.txt", {
+        method: "POST", body: accountImportData(form, lines.value), headers: { "X-Requested-With": "XMLHttpRequest" }
+      });
+    } catch (failure) {
+      if (dialog.open) {
+        error.textContent = failure.message;
+        error.hidden = false;
+      }
+    } finally {
+      exportButton.disabled = false;
+    }
+  });
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (submit.disabled) return;
+    if (submit.disabled || submit.hidden || exportButton.disabled) return;
     submit.disabled = true;
     error.hidden = true;
     try {
@@ -504,11 +527,13 @@ function setupAccountImport() {
       submit.disabled = false;
     }
   });
-  if (initial.get("add") === "1") {
+  const exportOnly = initial.get("export_email_pass") === "1";
+  if (exportOnly || initial.get("add") === "1") {
     const url = new URL(location.href);
     url.searchParams.delete("add");
+    url.searchParams.delete("export_email_pass");
     history.replaceState(null, "", url);
-    openAccountImport();
+    openAccountImport(null, exportOnly);
   }
 }
 
@@ -529,6 +554,20 @@ async function sendOutlookImport(url, body, signal) {
     throw new Error(result?.error || (response.status === 413 ? "The import is too large." : "Could not read the Outlook account entries."));
   }
   return result;
+}
+
+async function downloadOutlookExport(target, filename, options) {
+  const response = await (window.maildeskFetch || fetch)(target, options);
+  if (!response.ok) {
+    const result = await response.json().catch(() => null);
+    throw new Error(result?.error || "Could not export Outlook accounts.");
+  }
+  const url = URL.createObjectURL(await response.blob());
+  const file = node("a");
+  file.href = url;
+  file.download = filename;
+  file.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 document.querySelectorAll("[data-icon]").forEach((element) => { element.innerHTML = svg(element.dataset.icon); });
@@ -553,21 +592,14 @@ if (window.maildeskFetch) {
       if (!response.ok) throw new Error("Could not load Outlook settings.");
       return response.json();
     }).then(setSettings).catch((error) => toast(error.message));
-    $("outlook-export").addEventListener("click", async (event) => {
+    document.querySelectorAll("[data-outlook-download]").forEach((link) => link.addEventListener("click", async (event) => {
       event.preventDefault();
       try {
-        const response = await window.maildeskFetch(event.currentTarget.href);
-        if (!response.ok) throw new Error("Could not export Outlook accounts.");
-        const url = URL.createObjectURL(await response.blob());
-        const file = node("a");
-        file.href = url;
-        file.download = "outlook_accounts.txt";
-        file.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        await downloadOutlookExport(link.href, link.dataset.outlookDownload);
       } catch (error) {
         toast(error.message);
       }
-    });
+    }));
   }
 
   const actions = [settings, $("sync-all")?.form, $("retry-errors"), document.querySelector("form[data-confirm]")];

@@ -61,7 +61,8 @@
   </div>
 </section>
 <dialog id="import-dialog" class="import-dialog" aria-labelledby="import-title" aria-describedby="import-description">
-  <form id="account-import" method="post" action="{{ url_for('import_accounts') }}" enctype="multipart/form-data">
+  <form id="account-import" method="post" action="{{ url_for('import_accounts') }}" enctype="multipart/form-data"
+        data-export-url="{{ url_for('export_email_pass') }}">
     <div class="dialog-heading">
       <span class="dialog-symbol" data-icon="plus"></span>
       <button class="icon-button" type="button" data-close-import aria-label="Close"><span data-icon="x"></span></button>
@@ -82,6 +83,7 @@
     <p id="import-error" class="form-error" role="alert" hidden></p>
     <div class="dialog-actions">
       <button class="button secondary" type="button" data-close-import>Cancel</button>
+      <button class="button secondary" type="button" id="export-import-email-pass">Export email|pass</button>
       <button class="button primary" type="submit">Import accounts</button>
     </div>
   </form>
